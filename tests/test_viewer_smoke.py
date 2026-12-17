@@ -1,6 +1,19 @@
 from pitch_replay.renderer import RenderOptions
 from pitch_replay.synthetic import synthetic_clip
-from pitch_replay.viewer import run_viewer
+from pitch_replay.viewer import _fit_window_size, run_viewer
+
+
+def test_fit_window_size_scales_down_for_laptop_screens():
+    # Default 1920x1080 on a 1536x864 (e.g. 125% DPI) laptop screen must fit inside usable bounds
+    w, h = _fit_window_size(1920, 1080, (1536, 864))
+    assert w <= int(1536 * 0.88)
+    assert h <= int(864 * 0.85)
+    assert w % 2 == 0 and h % 2 == 0
+    assert abs((w / h) - (16 / 9)) < 0.02
+
+    # Smaller requested sizes are preserved unchanged
+    assert _fit_window_size(640, 360, (1536, 864)) == (640, 360)
+    assert _fit_window_size(1920, 1080, None) == (1920, 1080)
 
 
 def test_viewer_smoke(monkeypatch):

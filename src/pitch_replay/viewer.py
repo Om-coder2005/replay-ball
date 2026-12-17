@@ -7,6 +7,42 @@ from .renderer import Renderer, RenderOptions
 from .tracking import Clip
 
 
+def _desktop_size(pygame) -> tuple[int, int] | None:
+    """Return the primary display dimensions in logical pixels, if available."""
+    try:
+        sizes = pygame.display.get_desktop_sizes()
+        if sizes and sizes[0][0] > 0 and sizes[0][1] > 0:
+            return sizes[0]
+    except Exception:
+        pass
+    try:
+        info = pygame.display.Info()
+        if info.current_w > 0 and info.current_h > 0:
+            return (info.current_w, info.current_h)
+    except Exception:
+        pass
+    return None
+
+
+def _fit_window_size(
+    width: int, height: int, desktop_size: tuple[int, int] | None
+) -> tuple[int, int]:
+    """Scale down oversized window dimensions to fit comfortably on the desktop."""
+    if desktop_size is None:
+        return width, height
+    desk_w, desk_h = desktop_size
+    if desk_w <= 0 or desk_h <= 0:
+        return width, height
+    max_w = max(1, int(desk_w * 0.88))
+    max_h = max(1, int(desk_h * 0.85))
+    if width <= max_w and height <= max_h:
+        return width, height
+    scale = min(max_w / width, max_h / height)
+    fitted_w = max(2, (int(width * scale) // 2) * 2)
+    fitted_h = max(2, (int(height * scale) // 2) * 2)
+    return fitted_w, fitted_h
+
+
 def run_viewer(
     clip: Clip, opts: RenderOptions | None = None, max_frames: int | None = None
 ) -> None:
@@ -18,7 +54,10 @@ def run_viewer(
     renderer = Renderer(clip)
     pygame.display.init()
     try:
-        screen = pygame.display.set_mode((opts.width, opts.height), pygame.RESIZABLE)
+        win_w, win_h = _fit_window_size(
+            opts.width, opts.height, _desktop_size(pygame)
+        )
+        screen = pygame.display.set_mode((win_w, win_h), pygame.RESIZABLE)
         pygame.display.set_caption("pitch-replay")
         clock = pygame.time.Clock()
         drawn = 0
